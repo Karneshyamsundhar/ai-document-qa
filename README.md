@@ -2,7 +2,23 @@
 
 Upload PDFs, ask questions in plain English, and get answers that cite the file and page they came from.
 
+**Live demo:** https://ai-document-qa-dmjn.onrender.com ([API docs](https://ai-document-qa-dmjn.onrender.com/docs))
+
+It runs on a free host that sleeps when idle, so the first visit can take a minute. Everyone shares the same documents and they are cleared on restart, so do not upload anything private.
+
 **Stack:** Python, FastAPI, Retrieval-Augmented Generation (RAG), SQLite and NumPy vector store, OpenAI-compatible LLM API, pytest, Docker, GitHub Actions
+
+## Screenshots
+
+An answer with its source, quoted from the page it came from:
+
+![An answer about annual leave with a citation to page 1 of handbook.pdf](docs/answer.png)
+
+When the documents do not contain the answer, it says so:
+
+![The service replying that it could not find the answer](docs/no-answer.png)
+
+The screenshots show offline mode, which needs no API key.
 
 ## How it works
 
@@ -30,7 +46,7 @@ cp .env.example .env             # optional: add OPENAI_API_KEY
 uvicorn app.main:create_app --factory --reload
 ```
 
-Open http://localhost:8000 for the web page, or http://localhost:8000/docs for Swagger.
+Open the address that Uvicorn prints. Swagger is at `/docs`.
 
 With Docker:
 
@@ -70,9 +86,9 @@ Tests use the offline providers, so they need no key or network.
 
 ## CI/CD
 
-Every push to `main` runs lint and tests, builds and smoke-tests the Docker image, publishes it to GitHub Container Registry, then triggers a Render deploy.
+Every push to `main` runs lint and tests, builds and smoke-tests the Docker image, publishes it to GitHub Container Registry, and Render deploys the commit once those checks pass (`autoDeployTrigger: checksPass` in `render.yaml`).
 
-To turn on the deploy step: create a Render Blueprint from this repo, then save the service's deploy hook URL as the repository secret `RENDER_DEPLOY_HOOK_URL`. Until then, that step is skipped.
+To host your own copy, create a Render Blueprint from this repo. Set `OPENAI_API_KEY` on the service to use an LLM.
 
 ## Limitations
 
