@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Document Q&amp;A</title>
+<style>
+  :root { --ink:#1c2430; --muted:#5d6878; --line:#d9dee6; --bg:#f4f6f8; --accent:#1f5fbf; --mark:#fff3c4; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1040px; margin:0 auto; padding:32px 20px; display:grid; gap:24px; grid-template-columns:300px 1fr; }
+  header { grid-column:1/-1; }
+  h1 { margin:0; font-size:1.6rem; }
+  h2 { margin:0 0 12px; font-size:1rem; }
+  p { margin:4px 0; } .muted { color:var(--muted); font-size:.9rem; }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px; align-self:start; }
+  ul { list-style:none; margin:16px 0 0; padding:0; }
+  li { display:flex; gap:8px; justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); }
+  li strong { display:block; font-weight:600; overflow-wrap:anywhere; }
+  textarea { width:100%; font:inherit; padding:10px; border:1px solid #aab3c0; border-radius:6px; resize:vertical; }
+  button { font:inherit; border-radius:6px; padding:8px 16px; cursor:pointer; border:1px solid var(--accent); background:var(--accent); color:#fff; }
+  button.plain { background:none; border-color:transparent; color:#a32222; padding:0 4px; font-size:.9rem; }
+  button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:3px solid #8db7f5; outline-offset:2px; }
+  input[type=file] { width:100%; margin-bottom:10px; }
+  #answer { margin-top:20px; font-size:1.08rem; white-space:pre-wrap; }
+  details { border-top:1px solid var(--line); padding:10px 0; }
+  summary { cursor:pointer; } details p { background:var(--mark); padding:10px; border-radius:4px; font-size:.92rem; }
+  #status { min-height:1.5em; } .error { color:#a32222; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AI Document Q&amp;A</h1>
+    <p class="muted">Upload PDFs and ask about them. Each answer cites the file and page it came from.</p>
+    <p class="muted" id="mode"></p>
+  </header>
+  <section>
+    <h2>Documents</h2>
+    <form id="upload">
+      <input type="file" id="file" accept="application/pdf" aria-label="PDF file" required>
+      <button>Upload PDF</button>
+    </form>
+    <ul id="documents"></ul>
+  </section>
+  <section>
+    <h2><label for="question">Question</label></h2>
+    <form id="ask">
+      <textarea id="question" rows="3" minlength="3" maxlength="1000" required></textarea>
+      <button>Ask</button>
+    </form>
+    <p id="status" role="status" class="muted"></p>
+    <div id="answer" aria-live="polite"></div>
+    <div id="citations"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+// textContent is used throughout, so text from a PDF can never run as HTML.
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function setStatus(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "muted";
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  if (response.status === 204) return null;
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof body.detail === "string" ? body.detail : "The request failed.");
+  }
+  return body;
+}
+
+async function run(form, message, action) {
+  const button = form?.querySelector("button");
+  if (button) button.disabled = true;
+  setStatus(message);
+  try { await action(); setStatus(""); }
+  catch (error) { setStatus(error.message, true); }
+  finally { if (button) button.disabled = false; }
+}
+
+async function loadDocuments() {
+  const documents = await api("/documents");
+  const items = documents.map((doc) => {
+    const item = el("li"), info = el("div");
+    const pages = `${doc.pages} page${doc.pages === 1 ? "" : "s"}`;
+    info.append(el("strong", doc.filename), el("span", pages, "muted"));
+    const remove = el("button", "Delete", "plain");
+    remove.setAttribute("aria-label", `Delete ${doc.filename}`);
+    remove.onclick = () => run(null, "Deleting…", async () => {
+      await api(`/documents/${doc.id}`, { method: "DELETE" });
+      await loadDocuments();
+    });
+    item.append(info, remove);
+    return item;
+  });
+  $("documents").replaceChildren(...(items.length ? items : [el("li", "No documents yet.", "muted")]));
+}
+
+$("upload").onsubmit = (event) => {
+  event.preventDefault();
+  run(event.target, "Reading and indexing the PDF…", async () => {
+    const data = new FormData();
+    data.append("file", $("file").files[0]);
+    await api("/documents", { method: "POST", body: data });
+    event.target.reset();
+    await loadDocuments();
+  });
+};
+
+$("ask").onsubmit = (event) => {
+  event.preventDefault();
+  run(event.target, "Searching your documents…", async () => {
+    $("answer").textContent = "";
+    $("citations").replaceChildren();
+    const result = await api("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: $("question").value }),
+    });
+    $("answer").textContent = result.answer;
+    $("citations").replaceChildren(...result.citations.map((c) => {
+      const details = el("details");
+      details.append(el("summary", `[${c.number}] ${c.filename}, page ${c.page}`), el("p", c.excerpt));
+      return details;
+    }));
+  });
+};
+
+api("/health").then(({ mode }) => {
+  if (mode === "offline") {
+    $("mode").textContent = "Offline mode: answers are sentences quoted from your PDFs. Set OPENAI_API_KEY to use an LLM.";
+  }
+});
+loadDocuments().catch((error) => setStatus(error.message, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Render blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: ai-document-qa
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: false # GitHub Actions triggers the deploy after the tests pass
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
