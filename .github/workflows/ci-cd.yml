@@ -46,18 +46,3 @@ jobs:
           docker tag app "$image:latest"
           docker tag app "$image:$GITHUB_SHA"
           docker push --all-tags "$image"
-
-  deploy:
-    needs: image
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger the Render deploy
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -z "$HOOK" ]; then
-            echo "::notice::RENDER_DEPLOY_HOOK_URL is not set, so nothing was deployed."
-            exit 0
-          fi
-          curl --fail --silent --show-error -X POST "$HOOK"

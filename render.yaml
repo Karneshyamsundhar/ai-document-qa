@@ -4,8 +4,6 @@ services:
     name: ai-document-qa
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /health
-    autoDeploy: false # GitHub Actions triggers the deploy after the tests pass
-    envVars:
-      - key: OPENAI_API_KEY
-        sync: false
+    autoDeployTrigger: checksPass # deploy each push to main once CI/CD has passed
