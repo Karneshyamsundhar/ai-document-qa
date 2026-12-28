@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the image
-        run: docker build -t app .
+        run: docker build -t app --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
       - name: Smoke test the image
         run: |
           docker run -d --name app -p 8000:8000 app
