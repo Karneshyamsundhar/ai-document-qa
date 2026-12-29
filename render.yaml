@@ -7,3 +7,15 @@ services:
     region: singapore
     healthCheckPath: /health
     autoDeployTrigger: checksPass # deploy each push to main once CI/CD has passed
+
+  # The page. Static sites are always on, so it opens at once while the API wakes up.
+  - type: web
+    name: ai-document-qa-app
+    runtime: static
+    buildCommand: "true"
+    staticPublishPath: ./app/static
+    autoDeployTrigger: checksPass
+    routes:
+      - type: rewrite
+        source: /*
+        destination: https://ai-document-qa-dmjn.onrender.com/*

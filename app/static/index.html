@@ -26,6 +26,7 @@
   #answer { margin-top:20px; font-size:1.08rem; white-space:pre-wrap; }
   details { border-top:1px solid var(--line); padding:10px 0; }
   summary { cursor:pointer; } details p { background:var(--mark); padding:10px; border-radius:4px; font-size:.92rem; }
+  #waking { background:#dcebfa; padding:10px 14px; border-radius:6px; margin-top:12px; }
   #status { min-height:1.5em; } .error { color:#a32222; }
   @media (max-width:760px) { main { grid-template-columns:1fr; } }
 </style>
@@ -37,6 +38,7 @@
     <p class="muted">Upload PDFs and ask about them. Each answer cites the file and page it came from.</p>
     <p class="muted">Everyone using this site shares the same documents, so do not upload anything private.</p>
     <p class="muted" id="mode"></p>
+    <p id="waking" role="status" hidden>The free demo server is waking up, which can take a minute. Anything you send now will go through as soon as it is ready.</p>
   </header>
   <section>
     <h2>Documents</h2>
@@ -60,6 +62,32 @@
 <script>
 const $ = (id) => document.getElementById(id);
 
+// The hosted demo serves this page from an always-on static site, but its free API server
+// sleeps when idle. Requests wait here until the server is up.
+async function isUp() {
+  try {
+    const response = await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(60000) });
+    // While the server starts, the host can answer with a page of its own.
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function waitForServer() {
+  const start = Date.now();
+  const timer = setTimeout(() => { $("waking").hidden = false; }, 1000);
+  let health = await isUp();
+  while (!health && Date.now() - start < 180000) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    health = await isUp();
+  }
+  clearTimeout(timer);
+  $("waking").hidden = true;
+  return health;
+}
+const serverReady = waitForServer();
+
 // textContent is used throughout, so text from a PDF can never run as HTML.
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -74,6 +102,7 @@ function setStatus(text, isError = false) {
 }
 
 async function api(path, options) {
+  await serverReady;
   const response = await fetch(path, options);
   if (response.status === 204) return null;
   const body = await response.json().catch(() => ({}));
@@ -140,8 +169,8 @@ $("ask").onsubmit = (event) => {
   });
 };
 
-api("/health").then(({ mode }) => {
-  if (mode === "offline") {
+serverReady.then((health) => {
+  if (health?.mode === "offline") {
     $("mode").textContent = "Offline mode: answers are sentences quoted from your PDFs. Set OPENAI_API_KEY to use an LLM.";
   }
 });
