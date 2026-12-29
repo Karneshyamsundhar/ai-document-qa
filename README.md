@@ -2,9 +2,9 @@
 
 Upload PDFs, ask questions in plain English, and get answers that cite the file and page they came from.
 
-**Live demo:** https://ai-document-qa-dmjn.onrender.com ([API docs](https://ai-document-qa-dmjn.onrender.com/docs))
+**Live demo:** https://ai-document-qa-app-sty7.onrender.com ([API docs](https://ai-document-qa-app-sty7.onrender.com/docs))
 
-It runs on a free host that sleeps when idle, so the first visit can take a minute. Everyone shares the same documents and they are cleared on restart, so do not upload anything private.
+The page opens at once. Its free server sleeps when idle, so the first action can take up to a minute. Everyone shares the same documents and they are cleared on restart, so do not upload anything private.
 
 **Stack:** Python, FastAPI, Retrieval-Augmented Generation (RAG), SQLite and NumPy vector store, OpenAI-compatible LLM API, pytest, Docker, GitHub Actions
 
